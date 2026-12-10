@@ -18,7 +18,7 @@
 ### As a Claude Code plugin
 
 ```text
-/plugin marketplace add YOUR_USER/progreso
+/plugin marketplace add alejandromirandareyes/progreso
 /plugin install progreso
 ```
 

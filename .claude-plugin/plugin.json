@@ -2,6 +2,8 @@
   "name": "progreso",
   "version": "0.1.0",
   "description": "Splits your coding work into weighted phases, shows a live progress %, and celebrates each finished phase with a mascot. Adding tasks lowers your %.",
+  "author": { "name": "alejandromirandareyes" },
+  "repository": "https://github.com/alejandromirandareyes/progreso",
   "license": "MIT",
   "keywords": ["progress", "planning", "dashboard", "gamification"]
 }
