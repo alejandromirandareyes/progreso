@@ -2,3 +2,4 @@ node_modules/
 .progreso/
 *.log
 .DS_Store
+test-project/

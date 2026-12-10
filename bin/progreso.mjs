@@ -138,7 +138,10 @@ function parseArgs(argv) {
 const commands = {
   init({ pos, flags }) {
     let plan = { phases: [] };
-    if (flags.plan) plan = JSON.parse(flags.plan === true || flags.plan === '-' ? fs.readFileSync(0, 'utf8') : fs.readFileSync(flags.plan, 'utf8'));
+    if (flags.plan) {
+      const raw = flags.plan === true || flags.plan === '-' ? fs.readFileSync(0, 'utf8') : fs.readFileSync(flags.plan, 'utf8');
+      plan = JSON.parse(raw.replace(/^﻿/, ''));     // PowerShell/Notepad may prepend a BOM
+    }
     const project = pos[0] || plan.project || path.basename(process.cwd());
     fs.mkdirSync(path.join(process.cwd(), DIR), { recursive: true });
     const f = path.join(process.cwd(), DIR, FILE);
@@ -292,14 +295,20 @@ const commands = {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       res.end(fs.readFileSync(htmlPath));
     });
-    server.on('error', e => die(e.code === 'EADDRINUSE' ? `Port ${port} is in use (try --port N)` : e.message));
+    const url = `http://localhost:${port}`;
+    const openBrowser = () => {
+      if (flags['no-open']) return;
+      const cmd = process.platform === 'win32' ? `start "" "${url}"` : process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`;
+      exec(cmd, () => {});
+    };
+    server.on('error', e => {
+      if (e.code !== 'EADDRINUSE') return die(e.message);
+      console.log(`A dashboard is already running at ${url} — opening it. (Use --port N for a second one.)`);
+      openBrowser();
+    });
     server.listen(port, '127.0.0.1', () => {
-      const url = `http://localhost:${port}`;
       console.log(`Dashboard at ${url}  (Ctrl+C to stop)`);
-      if (!flags['no-open']) {
-        const cmd = process.platform === 'win32' ? `start "" "${url}"` : process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`;
-        exec(cmd, () => {});
-      }
+      openBrowser();
     });
   },
 

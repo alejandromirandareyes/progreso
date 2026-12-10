@@ -1,6 +1,6 @@
 ---
 name: progreso
-description: Plan and track coding work as phases that add up to 100%, with a live ring-chart dashboard and celebrations. Use when the user starts a non-trivial project or feature (several steps), asks for a plan, progress, percentage or "how far along are we", asks to park/postpone a blocked item, or asks to track or visualize progress. Also use whenever a `.progreso/progress.json` exists in the project.
+description: Plan and track coding work as phases that add up to 100%, with a live ring-chart dashboard and celebrations. ALWAYS invoke this FIRST, before writing any code, when the request is to build an app, website, tool, feature, refactor or any multi-file or multi-step change (even if it seems simple), or when the user asks for a plan, progress, percentage, "how far along", or to park/postpone a blocked item. Also use whenever a `.progreso/progress.json` exists in the project. Skip only for one-step edits and plain questions.
 ---
 
 # Progreso — structured progress with celebrations
