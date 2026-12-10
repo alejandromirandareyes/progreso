@@ -34,7 +34,8 @@
 ### As a standalone CLI
 
 ```bash
-npm install -g progreso      # or: npx progreso help
+npm install -g github:alejandromirandareyes/progreso
+progreso help
 ```
 
 ### Into any project, without the plugin system
@@ -87,10 +88,10 @@ Preview the animations without a real project: open `http://localhost:4317/?demo
 
 ### Claude Code status line
 
-In `~/.claude/settings.json`:
+`progreso setup` turns it on for you. To do it by hand, add this to `.claude/settings.json` (use the full path to `bin/progreso.mjs` if you did not install the CLI globally):
 
 ```json
-{ "statusLine": { "type": "command", "command": "npx -y progreso statusline" } }
+{ "statusLine": { "type": "command", "command": "progreso statusline" } }
 ```
 
 ## How it works

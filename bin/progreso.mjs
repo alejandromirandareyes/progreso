@@ -430,7 +430,9 @@ plan.json: {"project":"My app","phases":[{"title":"Setup","tasks":["Init repo",{
 };
 
 /* ---------- main ---------- */
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// realpath: when installed via npm on macOS/Linux, argv[1] is a symlink to this file
+const real = p => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+if (process.argv[1] && real(process.argv[1]) === real(fileURLToPath(import.meta.url))) {
   const [cmd = 'help', ...rest] = process.argv.slice(2);
   (commands[cmd] || commands.help)(parseArgs(rest));
 }
