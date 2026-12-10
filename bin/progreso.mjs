@@ -268,7 +268,7 @@ const commands = {
     let cwd = process.cwd();
     try {
       if (!process.stdin.isTTY) {
-        const j = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
+        const j = JSON.parse(fs.readFileSync(0, 'utf8').replace(/^﻿/, '') || '{}');
         cwd = j.workspace?.current_dir || j.cwd || cwd;
       }
     } catch { /* ignore */ }
