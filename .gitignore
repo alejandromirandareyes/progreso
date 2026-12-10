@@ -2,4 +2,20 @@ node_modules/
 .progreso/
 *.log
 .DS_Store
-test-project/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Credentials and private keys
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
+secrets/
+
+# Local Claude Code configuration
+.claude/settings.local.json
