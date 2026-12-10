@@ -1,0 +1,14 @@
+{
+  "name": "progreso",
+  "owner": { "name": "Progreso contributors" },
+  "plugins": [
+    {
+      "name": "progreso",
+      "source": "./",
+      "description": "Plan coding work in weighted phases, see live ring-chart progress, park blocked tasks, and celebrate each finished phase with a mascot.",
+      "version": "0.1.0",
+      "license": "MIT",
+      "keywords": ["progress", "planning", "dashboard", "gamification"]
+    }
+  ]
+}
