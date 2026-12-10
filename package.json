@@ -4,7 +4,7 @@
   "description": "Plan coding work in weighted phases, see live progress, and celebrate with a mascot. Claude Code plugin + CLI.",
   "type": "module",
   "bin": { "progreso": "bin/progreso.mjs" },
-  "scripts": { "test": "node --test test/" },
+  "scripts": { "test": "node --test test/progreso.test.mjs" },
   "files": ["bin", "dashboard", "skills", ".claude-plugin", "examples"],
   "engines": { "node": ">=18" },
   "license": "MIT",
