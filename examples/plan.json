@@ -1,0 +1,8 @@
+{
+  "project": "My Todo App",
+  "phases": [
+    { "title": "Setup", "tasks": ["Create repository", "Configure linter", { "title": "Data model", "weight": 2 }] },
+    { "title": "Core feature", "tasks": ["Tasks endpoint", "UI form", "Tests"] },
+    { "title": "Release", "tasks": ["Documentation", "Deploy"] }
+  ]
+}

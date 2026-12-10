@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Progreso</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b21; --line:#292e37; --fg:#eef1f6; --mut:#8a93a2;
+          --done:#4da3ff; --done2:#8fd3ff; --park:#f5b84a; --clean:#4cc38a; --acc:#e8713c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(1200px 600px at 50% -10%, #1a2030, var(--bg)); color:var(--fg);
+         font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; min-height:100vh; }
+  main { max-width:1100px; margin:0 auto; padding:36px 20px 80px; }
+  .hero { display:flex; align-items:center; gap:32px; flex-wrap:wrap; justify-content:center; margin-bottom:36px; }
+  .hero-info h1 { margin:0 0 4px; font-size:1.7rem; }
+  .meta { color:var(--mut); }
+  .legend { display:flex; gap:16px; margin-top:12px; font-size:.85rem; color:var(--mut); flex-wrap:wrap; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; transition:border-color .4s; }
+  .card.settled { border-color:#6b5420; }
+  .card.clean { border-color:#2f6a4c; }
+  .card .head { display:flex; align-items:center; gap:14px; }
+  .card h2 { margin:0; font-size:1rem; line-height:1.25; }
+  .card .sub { color:var(--mut); font-size:.8rem; }
+  .badge { display:inline-block; margin-top:4px; font-size:.72rem; padding:1px 8px; border-radius:99px; background:#2a2415; color:var(--park); }
+  .badge[hidden] { display:none; }
+  .badge.ok { background:#13281f; color:var(--clean); }
+  ul { list-style:none; margin:14px 0 0; padding:0; display:grid; gap:5px; font-size:.9rem; }
+  li { display:flex; gap:9px; align-items:flex-start; }
+  li.done { color:var(--mut); text-decoration:line-through; }
+  li.parked { color:var(--park); }
+  li small { display:block; color:var(--mut); text-decoration:none; font-size:.76rem; }
+  .box { flex:none; width:17px; height:17px; margin-top:3px; border:2px solid var(--mut); border-radius:50%; display:grid; place-items:center; font-size:10px; line-height:1; }
+  li.done .box { background:var(--done); border-color:var(--done); color:#06121f; }
+  li.parked .box { border-color:var(--park); color:var(--park); }
+  /* rings */
+  .ring { position:relative; flex:none; width:96px; height:96px; }
+  .ring.big { width:220px; height:220px; }
+  .ring svg { width:100%; height:100%; transform:rotate(-90deg); }
+  .ring circle { fill:none; stroke-width:9; }
+  .ring .trk { stroke:#232831; }
+  .ring .arc { transition:stroke-dasharray 1s cubic-bezier(.2,.8,.2,1), stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1), stroke .5s; }
+  .ring .done { stroke:url(#g-done); }
+  .ring.clean .done { stroke:var(--clean); }
+  .ring .park { stroke:var(--park); }
+  .ring .mid { position:absolute; inset:0; display:grid; place-content:center; text-align:center; }
+  .ring .p { font-size:1.55rem; font-weight:800; font-variant-numeric:tabular-nums; }
+  .ring.big .p { font-size:3.2rem; }
+  .ring .q { font-size:.7rem; color:var(--park); min-height:1em; }
+  .ring.big .q { font-size:.95rem; }
+  .empty { color:var(--mut); text-align:center; margin-top:60px; grid-column:1/-1; }
+  /* toast */
+  #toast { position:fixed; left:50%; bottom:28px; transform:translate(-50%,40px); background:#1d2635; border:1px solid var(--done); padding:10px 18px; border-radius:99px; opacity:0; transition:.4s; pointer-events:none; }
+  #toast.show { opacity:1; transform:translate(-50%,0); }
+  /* celebration */
+  #overlay { position:fixed; inset:0; display:none; place-items:center; background:rgba(8,10,14,.8); backdrop-filter:blur(4px); z-index:10; cursor:pointer; }
+  #overlay.show { display:grid; animation:fade .3s; }
+  .cele { text-align:center; padding:28px 32px; max-width:90vw; }
+  .cele h3 { font-size:2rem; margin:12px 0 4px; }
+  .cele p { color:var(--mut); margin:4px 0; }
+  .bubble { display:inline-block; margin-top:10px; background:var(--card); border:1px solid var(--acc); padding:8px 16px; border-radius:14px; }
+  .bubble.warn { border-color:var(--park); }
+  .mascot { width:190px; height:auto; animation:bounce 1s ease-in-out infinite; }
+  .mascot .arm-l { transform-origin:30px 65px; animation:wave-l .5s ease-in-out infinite alternate; }
+  .mascot .arm-r { transform-origin:130px 65px; animation:wave-r .5s ease-in-out infinite alternate; }
+  .big-cele .mascot { width:250px; }
+  .big-cele h3 { font-size:2.6rem; color:var(--done2); }
+  canvas { position:fixed; inset:0; pointer-events:none; z-index:20; }
+  @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-16px)} }
+  @keyframes wave-l { from{transform:rotate(0)} to{transform:rotate(-55deg)} }
+  @keyframes wave-r { from{transform:rotate(0)} to{transform:rotate(55deg)} }
+  @keyframes fade { from{opacity:0} to{opacity:1} }
+  @media (prefers-reduced-motion:reduce) { *{animation:none !important; transition:none !important} }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><linearGradient id="g-done" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4da3ff"/><stop offset="1" stop-color="#8fd3ff"/></linearGradient></defs>
+</svg>
+<main>
+  <section class="hero">
+    <div class="ring big" id="overall"></div>
+    <div class="hero-info">
+      <h1 id="project">…</h1>
+      <div class="meta" id="meta"></div>
+      <div class="legend"><span><i style="background:var(--done)"></i>Done</span><span><i style="background:var(--park)"></i>Parked (needs time)</span><span><i style="background:#232831;border:1px solid #444"></i>Open</span><span><i style="background:var(--clean)"></i>Fully done</span></div>
+    </div>
+  </section>
+  <section class="grid" id="phases"></section>
+</main>
+<div id="toast"></div>
+<div id="overlay"><div class="cele" id="cele"></div></div>
+<canvas id="confetti"></canvas>
+
+<template id="mascot-tpl">
+<svg class="mascot" viewBox="0 0 160 140" shape-rendering="crispEdges" aria-hidden="true">
+  <rect class="arm-l" x="14" y="58" width="18" height="14" fill="#d85f2b"/>
+  <rect class="arm-r" x="128" y="58" width="18" height="14" fill="#d85f2b"/>
+  <rect x="44" y="100" width="16" height="18" fill="#d85f2b"/>
+  <rect x="100" y="100" width="16" height="18" fill="#d85f2b"/>
+  <rect x="30" y="26" width="100" height="76" rx="6" fill="#e8713c"/>
+  <rect x="30" y="26" width="100" height="10" fill="#f08a56"/>
+  <rect x="52" y="50" width="14" height="20" fill="#2b1a12"/>
+  <rect x="94" y="50" width="14" height="20" fill="#2b1a12"/>
+  <rect x="55" y="53" width="5" height="6" fill="#fff"/>
+  <rect x="97" y="53" width="5" height="6" fill="#fff"/>
+  <rect x="40" y="76" width="12" height="8" fill="#ff9e8a" opacity=".8"/>
+  <rect x="108" y="76" width="12" height="8" fill="#ff9e8a" opacity=".8"/>
+  <rect x="64" y="78" width="32" height="6" fill="#2b1a12"/>
+  <rect x="60" y="74" width="6" height="6" fill="#2b1a12"/>
+  <rect x="94" y="74" width="6" height="6" fill="#2b1a12"/>
+  <rect x="74" y="12" width="12" height="14" fill="#d85f2b"/>
+  <rect x="70" y="6" width="20" height="8" fill="#ffd36b"/>
+</svg>
+</template>
+
+<script>
+const CHEERS = ['Great job!', 'One part down!', 'On a roll!', 'Keep it up!'];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+let lastSeq = null, queue = [], playing = false, builtKey = null;
+
+/* ---- rings ---- */
+const ringSVG = () => `<svg viewBox="0 0 120 120">
+  <circle class="trk" cx="60" cy="60" r="52" pathLength="100"/>
+  <circle class="arc park" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="0 100"/>
+  <circle class="arc done" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="0 100"/>
+</svg><div class="mid"><div class="p">0%</div><div class="q"></div></div>`;
+function setRing(el, s) {
+  el.classList.toggle('clean', s.clean);
+  el.querySelector('.done').style.strokeDasharray = `${s.pct} ${100 - s.pct}`;
+  const pk = el.querySelector('.park');
+  pk.style.strokeDasharray = `${s.parkedPct} ${100 - s.parkedPct}`;
+  pk.style.strokeDashoffset = -s.pct;
+  el.querySelector('.p').textContent = s.pct + '%';
+  const big = el.classList.contains('big');
+  el.querySelector('.q').textContent = s.parkedCount ? `⏸ ${s.parkedPct}%${big ? ' parked' : ''}` : '';
+}
+
+/* ---- render ---- */
+function taskLi(k) {
+  const cls = k.done ? 'done' : k.blocked ? 'parked' : '';
+  const mark = k.done ? '✓' : k.blocked ? '⏸' : '';
+  const reason = k.blocked && !k.done && k.reason ? `<small>${esc(k.reason)}</small>` : '';
+  return `<li class="${cls}"><span class="box">${mark}</span><span>${esc(k.title)}${k.weight > 1 ? ` <small style="display:inline">×${k.weight}</small>` : ''}${reason}</span></li>`;
+}
+
+function render(d) {
+  const s = d.stats;
+  $('project').textContent = d.project;
+  document.title = `${s.pct}% · ${d.project}`;
+  $('meta').textContent = `${s.phasesSettled}/${s.phases.length} phases settled · ${s.tasksDone}/${s.tasksTotal} tasks done`
+    + (s.parkedCount ? ` · ${plural(s.parkedCount, 'task')} parked` : '');
+
+  const key = d.phases.map(p => p.id).join(',');
+  const first = builtKey === null;
+  if (key !== builtKey) {                                   // (re)build only when phases are added/removed
+    builtKey = key;
+    if (!$('overall').firstChild) $('overall').innerHTML = ringSVG();
+    $('phases').innerHTML = d.phases.length ? d.phases.map(p => `<article class="card" data-id="${esc(p.id)}">
+        <div class="head"><div class="ring">${ringSVG()}</div><div><h2></h2><div class="sub"></div><span class="badge" hidden></span></div></div>
+        <ul></ul></article>`).join('') : '<p class="empty">No plan yet. Ask Claude to create one.</p>';
+    void document.body.offsetWidth;                         // flush styles so rings animate in from 0
+  }
+  setRing($('overall'), s);
+
+  for (const p of d.phases) {
+    const ps = s.phases.find(x => x.id === p.id);
+    const el = document.querySelector(`.card[data-id="${CSS.escape(p.id)}"]`);
+    if (!el) continue;
+    el.classList.toggle('clean', ps.clean);
+    el.classList.toggle('settled', ps.settled && !ps.clean);
+    el.querySelector('h2').textContent = `P${p.id} · ${p.title}`;
+    el.querySelector('.sub').textContent = `${ps.tasksDone}/${ps.tasksTotal} tasks`;
+    const b = el.querySelector('.badge');
+    b.hidden = !ps.settled;
+    b.className = 'badge' + (ps.clean ? ' ok' : '');
+    b.textContent = ps.clean ? '✔ fully done' : `✓ settled · ${ps.parkedCount} parked`;
+    setRing(el.querySelector('.ring'), ps);
+    el.querySelector('ul').innerHTML = p.tasks.map(taskLi).join('');
+  }
+
+  const maxSeq = d.events.at(-1)?.seq ?? 0;
+  if (lastSeq === null) lastSeq = maxSeq;                   // first load: never replay history
+  else if (maxSeq > lastSeq) { d.events.filter(e => e.seq > lastSeq).forEach(e => queue.push(e)); lastSeq = maxSeq; play(); }
+}
+
+async function play() {
+  if (playing) return;
+  playing = true;
+  while (queue.length) {
+    const e = queue.shift();
+    if (e.type === 'phase_complete') await celebrate(false, e);
+    else if (e.type === 'project_complete') await celebrate(true, e);
+    else if (e.type === 'tasks_added' && e.to < e.from) toast(`Tasks added: ${e.from}% → ${e.to}%`);
+    else if (e.type === 'tasks_parked') toast(`${plural(e.count, 'task')} parked for later ⏸`);
+  }
+  playing = false;
+}
+
+function toast(msg) {
+  const el = $('toast'); el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+function celebrate(final, e) {
+  return new Promise(resolve => {
+    const ov = $('overlay'), box = $('cele');
+    const parked = e.parked ? ` ${plural(e.parked, 'item')} parked to revisit later.` : '';
+    box.className = 'cele' + (final ? ' big-cele' : '');
+    box.innerHTML = $('mascot-tpl').innerHTML +
+      `<h3>${final ? 'Project finished!' : 'Phase complete!'}</h3>` +
+      (final ? '' : `<p>${esc(e.title)}</p>`) +
+      `<div class="bubble">${final ? 'You did it. Congratulations on finishing your project!' : CHEERS[Math.floor(Math.random() * CHEERS.length)]}</div>` +
+      (parked ? `<div><div class="bubble warn" style="margin-top:8px">⏸${esc(parked)}</div></div>` : '') +
+      `<p style="margin-top:18px;font-size:.8rem">Click to continue</p>`;
+    ov.classList.add('show');
+    burst(final ? 400 : 160, final);
+    const close = () => { ov.classList.remove('show'); ov.onclick = null; clearTimeout(timer); resolve(); };
+    const timer = setTimeout(close, final ? 15000 : 4500);
+    ov.onclick = close;
+  });
+}
+
+/* ---- confetti ---- */
+const cv = $('confetti'), cx = cv.getContext('2d');
+let parts = [], raf = 0;
+const fit = () => { cv.width = innerWidth; cv.height = innerHeight; };
+addEventListener('resize', fit); fit();
+function burst(n, rain) {
+  if (reduced) return;
+  const colors = ['#4da3ff', '#8fd3ff', '#e8713c', '#ffd36b', '#4cc38a', '#ff9e8a'];
+  for (let i = 0; i < n; i++) parts.push({
+    x: rain ? Math.random() * cv.width : cv.width / 2, y: rain ? -20 - Math.random() * 300 : cv.height * .45,
+    vx: rain ? (Math.random() - .5) * 3 : (Math.random() - .5) * 16, vy: rain ? 2 + Math.random() * 4 : -6 - Math.random() * 12,
+    s: 5 + Math.random() * 7, r: Math.random() * 6, vr: (Math.random() - .5) * .4, c: colors[i % colors.length], life: 0
+  });
+  if (!raf) raf = requestAnimationFrame(step);
+}
+function step() {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  parts = parts.filter(p => p.y < cv.height + 30 && p.life < 400);
+  for (const p of parts) {
+    p.vy += .22; p.x += p.vx; p.y += p.vy; p.r += p.vr; p.life++;
+    cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c; cx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); cx.restore();
+  }
+  raf = parts.length ? requestAnimationFrame(step) : 0;
+}
+
+async function tick() {
+  try { const r = await fetch('/api/progress', { cache: 'no-store' }); if (r.ok) render(await r.json()); } catch {}
+}
+tick(); setInterval(tick, 1000);
+// Preview animations: /?demo=phase, /?demo=parked or /?demo=project
+const demo = new URLSearchParams(location.search).get('demo');
+if (demo) setTimeout(() => celebrate(demo === 'project', { title: 'Demo', parked: demo === 'parked' ? 2 : 0 }), 600);
+</script>
+</body>
+</html>

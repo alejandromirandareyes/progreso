@@ -1,0 +1,88 @@
+# 🚀 Progreso
+
+> Turn your work with Claude into phases that add up to **100%**, watch progress live in ring charts, and celebrate every milestone with a mascot.
+
+## Features
+
+- 🧩 **Structured plans.** Claude splits your work into phases and weighted tasks.
+- 📊 **Honest percentage.** `progress = done weight / total weight`. **Adding tasks lowers it**, like in real life.
+- 🍩 **Ring charts.** One overall ring plus one ring per phase, all visible at once.
+- 🔀 **Independent phases.** Jump to Phase 2 before finishing Phase 0, nothing is locked.
+- ⏸ **Parked tasks.** Some things can't be solved right now. Tell Claude to *park* them: they get their own color, don't count as done, but they don't stop you from closing the phase and getting the celebration.
+- 🎉 **Mascot celebrations.** Pixi jumps and throws confetti when a phase is settled, and throws a bigger party when the project is finished.
+- 📟 **Status line** for Claude Code: `🚀 ██████░░░░ 60% ⏸10% · P0 ✔ · P1 40% · P2 0%`.
+- 🪶 Zero dependencies. Just Node 18+.
+
+## Install
+
+### As a Claude Code plugin
+
+```text
+/plugin marketplace add YOUR_USER/progreso
+/plugin install progreso
+```
+
+### As a standalone CLI
+
+```bash
+npm install -g progreso      # or: npx progreso help
+```
+
+## Usage
+
+1. Ask Claude for something big: *"Build a todo app with login"*. The skill creates a plan in `.progreso/progress.json`.
+2. Open the dashboard:
+
+   ```bash
+   progreso serve
+   ```
+3. As Claude finishes tasks, the rings fill up. When a phase is settled, the mascot shows up 🎊.
+4. Ask for more work and the percentage **drops**. Say "park task 1.3, I'm waiting on the API key" and it turns amber.
+
+Preview the animations without a real project: open `http://localhost:4317/?demo=phase`, `?demo=parked` or `?demo=project`.
+
+### Commands
+
+| Command | What it does |
+|---|---|
+| `init [name] --plan plan.json` | Create the project (see [`examples/plan.json`](examples/plan.json)) |
+| `status [--json]` | Show progress |
+| `done 1.2` / `done 2` | Complete a task / a whole phase |
+| `block 1.2 --reason "why"` | Park a task that needs time |
+| `unblock 1.2` | Put a parked task back in play |
+| `add 2 "Task"` | Add a task to phase 2 (lowers the %) |
+| `add-phase "Title" "t1" "t2"` | Add a phase |
+| `undo 1.2` · `rm 1.2` | Reopen / remove a task |
+| `serve [--port 4317]` | Dashboard with rings and animations |
+| `statusline` | One-line summary |
+
+### Claude Code status line
+
+In `~/.claude/settings.json`:
+
+```json
+{ "statusLine": { "type": "command", "command": "npx -y progreso statusline" } }
+```
+
+## How it works
+
+```
+Claude ──(skill)──► progreso CLI ──► .progreso/progress.json ◄── dashboard (polls every 1 s)
+                         │                      └─ events: phase_complete, project_complete, tasks_added…
+                         └─► congratulation message in the terminal
+```
+
+- **Settled** phase: no open tasks left (each is done or parked). **Fully done**: everything is done, no parked items. You get a celebration when a phase becomes settled, and another when its parked items are finally cleared.
+- The dashboard only plays animations for **new** events; reloading never replays history.
+
+## Mascot
+
+Pixi is an original character drawn in SVG (see the `<template id="mascot-tpl">` in `dashboard/index.html`). Swap in your own!
+
+## Contributing
+
+PRs welcome! Ideas: color themes, sounds, more mascots, a README progress badge, Claude Code hooks integration.
+
+## License
+
+MIT
