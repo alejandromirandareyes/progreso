@@ -28,6 +28,18 @@
 npm install -g progreso      # or: npx progreso help
 ```
 
+### Into any project, without the plugin system
+
+Clone this repo anywhere, then point `setup` at your project:
+
+```bash
+node path/to/progreso/bin/progreso.mjs setup path/to/your-project
+# or for every project on your machine:
+node path/to/progreso/bin/progreso.mjs setup --global
+```
+
+It installs the skill, the session-start hook and the status line into that project's `.claude/` folder (merging into an existing `settings.json`, never replacing your own status line unless you pass `--force`). It is safe to run twice. The installed files point at the cloned folder, so run `setup` again if you move it. Then start a **new** Claude session there.
+
 ## Usage
 
 1. Ask Claude for something big: *"Build a todo app with login"*. The skill creates a plan in `.progreso/progress.json`.

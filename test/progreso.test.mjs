@@ -175,6 +175,53 @@ test('statusline prints a one-liner using the cwd from stdin JSON', () => {
   assert.match(out, /P0 ✔/);
 });
 
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'progreso-setup-'));
+const setupRun = (args, env = {}) => execFileSync(process.execPath, [CLI, 'setup', ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
+const readJson = f => JSON.parse(fs.readFileSync(f, 'utf8'));
+
+test('setup installs the skill with an absolute CLI path, the hook and the status line', () => {
+  const dir = tmp();
+  setupRun([dir]);
+  const skill = fs.readFileSync(path.join(dir, '.claude', 'skills', 'progreso', 'SKILL.md'), 'utf8');
+  assert.ok(skill.startsWith('---\nname: progreso'));
+  assert.ok(!skill.includes('${CLAUDE_PLUGIN_ROOT}'));
+  assert.ok(skill.includes(CLI));
+  const s = readJson(path.join(dir, '.claude', 'settings.json'));
+  assert.match(s.hooks.SessionStart[0].hooks[0].command, /session-start\.mjs/);
+  assert.match(s.statusLine.command, /statusline/);
+});
+
+test('setup is idempotent and keeps existing settings and foreign status lines', () => {
+  const dir = tmp();
+  fs.mkdirSync(path.join(dir, '.claude'));
+  fs.writeFileSync(path.join(dir, '.claude', 'settings.json'),
+    '﻿' + JSON.stringify({ permissions: { allow: ['Bash(ls)'] }, statusLine: { type: 'command', command: 'my-bar' }, hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'echo hi' }] }] } }));
+  setupRun([dir]);
+  setupRun([dir]);
+  const s = readJson(path.join(dir, '.claude', 'settings.json'));
+  assert.deepEqual(s.permissions, { allow: ['Bash(ls)'] });
+  assert.equal(s.statusLine.command, 'my-bar');
+  assert.equal(s.hooks.SessionStart.length, 2);             // echo hi + ours, once
+  setupRun([dir, '--force']);
+  assert.match(readJson(path.join(dir, '.claude', 'settings.json')).statusLine.command, /progreso/);
+});
+
+test('setup refuses to touch an invalid settings.json', () => {
+  const dir = tmp();
+  fs.mkdirSync(path.join(dir, '.claude'));
+  fs.writeFileSync(path.join(dir, '.claude', 'settings.json'), '{ not json');
+  assert.throws(() => execFileSync(process.execPath, [CLI, 'setup', dir], { stdio: 'pipe' }));
+  assert.equal(fs.readFileSync(path.join(dir, '.claude', 'settings.json'), 'utf8'), '{ not json');
+  assert.ok(!fs.existsSync(path.join(dir, '.claude', 'skills')));
+});
+
+test('setup --global writes to the user profile .claude folder', () => {
+  const home = tmp();
+  setupRun(['--global'], { HOME: home, USERPROFILE: home });
+  assert.ok(fs.existsSync(path.join(home, '.claude', 'skills', 'progreso', 'SKILL.md')));
+  assert.ok(fs.existsSync(path.join(home, '.claude', 'settings.json')));
+});
+
 test('serve exposes /api/progress and the dashboard HTML', async () => {
   const { dir } = setup();
   const port = 4900 + Math.floor(Math.random() * 90);

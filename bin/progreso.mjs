@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { exec } from 'node:child_process';
 
@@ -312,9 +313,55 @@ const commands = {
     });
   },
 
+  /** Install the skill, session hook and status line into a project (or globally) without the plugin system. */
+  setup({ pos, flags }) {
+    const base = flags.global ? os.homedir() : path.resolve(typeof pos[0] === 'string' ? pos[0] : '.');
+    if (!fs.existsSync(base)) die(`Folder not found: ${base}`);
+    const root = path.join(base, '.claude');
+    const cli = fileURLToPath(import.meta.url);
+    const hook = path.resolve(HERE, '..', 'hooks', 'session-start.mjs');
+    const skillSrc = path.resolve(HERE, '..', 'skills', 'progreso', 'SKILL.md');
+    const settingsFile = path.join(root, 'settings.json');
+
+    let settings = {};
+    if (fs.existsSync(settingsFile)) {
+      try { settings = JSON.parse(fs.readFileSync(settingsFile, 'utf8').replace(/^﻿/, '') || '{}'); }
+      catch { die(`${settingsFile} is not valid JSON. Fix it, or add the hook and statusLine by hand (see README).`); }
+    }
+
+    // 1) skill, with the CLI path pointing at this checkout
+    const skillDir = path.join(root, 'skills', 'progreso');
+    fs.mkdirSync(skillDir, { recursive: true });
+    fs.writeFileSync(path.join(skillDir, 'SKILL.md'),
+      fs.readFileSync(skillSrc, 'utf8').replaceAll('node "${CLAUDE_PLUGIN_ROOT}/bin/progreso.mjs"', `node "${cli}"`));
+
+    // 2) SessionStart hook (update in place if already installed)
+    const groups = ((settings.hooks ??= {}).SessionStart ??= []);
+    const existing = groups.flatMap(g => g.hooks || []).find(h => String(h.command).includes('session-start.mjs'));
+    if (existing) existing.command = `node "${hook}"`;
+    else groups.push({ hooks: [{ type: 'command', command: `node "${hook}"` }] });
+
+    // 3) status line (never clobber someone else's)
+    const sl = settings.statusLine;
+    let statusNote = 'status line installed';
+    if (!sl || String(sl.command).includes('progreso') || flags.force) settings.statusLine = { type: 'command', command: `node "${cli}" statusline` };
+    else statusNote = `kept your existing statusLine (use --force to replace it)`;
+
+    fs.writeFileSync(settingsFile, JSON.stringify(settings, null, 2) + '\n');
+    console.log(`Progreso installed ${flags.global ? 'globally' : `in ${base}`}:
+  ✔ skill          ${path.join(skillDir, 'SKILL.md')}
+  ✔ session hook   ${settingsFile}
+  ✔ ${statusNote}
+
+Start a NEW Claude session there (skills and hooks load at startup), ask for something
+with several steps, then run \`progreso serve\` in that folder to watch the rings.
+Note: the files point at ${cli} — if you move that folder, run setup again.`);
+  },
+
   help() {
     console.log(`progreso — track coding progress with phases, weights and celebrations
 
+  setup [folder] [--global] [--force]         install skill + hook + status line into a project (or ~/.claude)
   init [name] [--plan file|-] [--force]       create .progreso/progress.json
   status [--json]                             show progress
   done <taskId|phaseId>...                    mark tasks (1.2) or a whole phase (1) as done
