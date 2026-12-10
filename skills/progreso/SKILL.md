@@ -57,6 +57,13 @@ write in**, relaying results and congratulations in that language.
 6. Use `progreso status` to see where you are when resuming in a new session; pick up from the
    "Next open task" it prints (or the phase the user chooses).
 
+## Going back
+
+Every change is snapshotted (last 30). If you marked something wrongly, removed the wrong task, or
+the user says "go back" / "undo that", run `progreso history` then `progreso restore` (1 step back)
+or `progreso restore <n>`. Restore is itself undoable and never replays celebrations. Prefer
+`undo <id>` for a single task.
+
 ## Other commands
 
 `undo <id>` reopen · `rm <id>` remove a task · `status --json` machine-readable ·

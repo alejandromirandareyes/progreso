@@ -51,6 +51,11 @@
   .ring.big .q { font-size:.95rem; }
   .empty { color:var(--mut); text-align:center; margin-top:60px; grid-column:1/-1; }
   /* toast */
+  #offline { position:fixed; top:0; left:0; right:0; z-index:30; display:none; align-items:center; justify-content:center; gap:14px; flex-wrap:wrap;
+             padding:10px 16px; background:#3a2a10; border-bottom:1px solid var(--park); color:#ffe2a8; font-size:.9rem; }
+  #offline.show { display:flex; }
+  #offline code { background:#2a1d08; padding:1px 7px; border-radius:6px; }
+  #offline button { background:var(--park); color:#241a05; border:0; border-radius:99px; padding:4px 14px; font-weight:700; cursor:pointer; }
   #toast { position:fixed; left:50%; bottom:28px; transform:translate(-50%,40px); background:#1d2635; border:1px solid var(--done); padding:10px 18px; border-radius:99px; opacity:0; transition:.4s; pointer-events:none; }
   #toast.show { opacity:1; transform:translate(-50%,0); }
   /* celebration */
@@ -89,6 +94,7 @@
   </section>
   <section class="grid" id="phases"></section>
 </main>
+<div id="offline" role="alert"><span>⚠ Lost connection to the Progreso server. Retrying automatically… If it does not come back, run <code>progreso serve</code> again.</span><button onclick="tick()">Retry now</button></div>
 <div id="toast"></div>
 <div id="overlay"><div class="cele" id="cele"></div></div>
 <canvas id="confetti"></canvas>
@@ -184,7 +190,7 @@ function render(d) {
   }
 
   const maxSeq = d.events.at(-1)?.seq ?? 0;
-  if (lastSeq === null) lastSeq = maxSeq;                   // first load: never replay history
+  if (lastSeq === null || maxSeq < lastSeq) lastSeq = maxSeq;   // first load (or file reset): never replay history
   else if (maxSeq > lastSeq) { d.events.filter(e => e.seq > lastSeq).forEach(e => queue.push(e)); lastSeq = maxSeq; play(); }
 }
 
@@ -196,6 +202,7 @@ async function play() {
     if (e.type === 'phase_complete') await celebrate(false, e);
     else if (e.type === 'project_complete') await celebrate(true, e);
     else if (e.type === 'tasks_added' && e.to < e.from) toast(`Tasks added: ${e.from}% → ${e.to}%`);
+    else if (e.type === 'restored') toast('↩ Restored an earlier state');
     else if (e.type === 'tasks_parked') toast(`${plural(e.count, 'task')} parked for later ⏸`);
   }
   playing = false;
@@ -216,14 +223,19 @@ function celebrate(final, e) {
       (final ? '' : `<p>${esc(e.title)}</p>`) +
       `<div class="bubble">${final ? 'You did it. Congratulations on finishing your project!' : CHEERS[Math.floor(Math.random() * CHEERS.length)]}</div>` +
       (parked ? `<div><div class="bubble warn" style="margin-top:8px">⏸${esc(parked)}</div></div>` : '') +
-      `<p style="margin-top:18px;font-size:.8rem">Click to continue</p>`;
+      `<p style="margin-top:18px;font-size:.8rem">Click or press Esc to continue</p>`;
     ov.classList.add('show');
     burst(final ? 400 : 160, final);
-    const close = () => { ov.classList.remove('show'); ov.onclick = null; clearTimeout(timer); resolve(); };
+    const close = () => { ov.classList.remove('show'); ov.onclick = null; closeCele = null; clearTimeout(timer); resolve(); };
     const timer = setTimeout(close, final ? 15000 : 4500);
     ov.onclick = close;
+    closeCele = close;
   });
 }
+let closeCele = null;
+addEventListener('keydown', e => {                          // Esc: close the celebration and skip any queued ones
+  if (e.key === 'Escape') { queue.length = 0; closeCele?.(); }
+});
 
 /* ---- confetti ---- */
 const cv = $('confetti'), cx = cv.getContext('2d');
@@ -250,8 +262,20 @@ function step() {
   raf = parts.length ? requestAnimationFrame(step) : 0;
 }
 
+let failures = 0;
 async function tick() {
-  try { const r = await fetch('/api/progress', { cache: 'no-store' }); if (r.ok) render(await r.json()); } catch {}
+  try {
+    const r = await fetch('/api/progress', { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    render(await r.json());
+    failures = 0; $('offline').classList.remove('show');
+  } catch {
+    if (++failures >= 3 && builtKey !== null) $('offline').classList.add('show');   // was working, then lost
+    if (builtKey === null) {                                // never loaded: explain instead of looking broken
+      $('project').textContent = 'Waiting for data…';
+      $('meta').textContent = 'This page needs the local server. Run "progreso serve" in your project folder and open the address it prints.';
+    }
+  }
 }
 tick(); setInterval(tick, 1000);
 // Preview animations: /?demo=phase, /?demo=parked or /?demo=project

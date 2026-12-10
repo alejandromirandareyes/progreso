@@ -74,8 +74,16 @@ Preview the animations without a real project: open `http://localhost:4317/?demo
 | `add 2 "Task"` | Add a task to phase 2 (lowers the %) |
 | `add-phase "Title" "t1" "t2"` | Add a phase |
 | `undo 1.2` · `rm 1.2` | Reopen / remove a task |
+| `history` · `restore [n]` | List earlier states / go back n changes (the last 30 are kept) |
 | `serve [--port 4317]` | Dashboard with rings and animations |
 | `statusline` | One-line summary |
+
+### If something goes wrong
+
+- **Marked the wrong thing?** `progreso history` shows earlier states and `progreso restore` goes back one change (`restore 3` goes back three). Restoring can itself be undone with `restore 1`.
+- **Celebration stuck on screen?** Click it or press `Esc` (this also skips any queued ones).
+- **Dashboard says "Lost connection"?** It retries by itself. If it doesn't come back, run `progreso serve` again; if the port is busy it simply reopens the one that is running.
+- **Page is empty / says "Waiting for data"?** You opened the HTML file directly. Open the address that `progreso serve` prints instead.
 
 ### Claude Code status line
 

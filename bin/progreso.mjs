@@ -27,7 +27,29 @@ function findFile(start = process.cwd()) {
     d = p;
   }
 }
-const save = (f, data) => fs.writeFileSync(f, JSON.stringify(data, null, 2));
+const HISTORY = 'history';
+const KEEP = 30;
+/** Snapshot names, newest first: <ms>.json */
+const listHistory = f => {
+  const dir = path.join(path.dirname(f), HISTORY);
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter(n => n.endsWith('.json')).sort((a, b) => parseInt(b) - parseInt(a)).map(n => path.join(dir, n));
+};
+/** Write the state; before overwriting, keep the previous version so any change can be undone with `restore`. */
+function save(f, data) {
+  const next = JSON.stringify(data, null, 2);
+  if (fs.existsSync(f)) {
+    const prev = fs.readFileSync(f, 'utf8');
+    if (prev === next) return;
+    const dir = path.join(path.dirname(f), HISTORY);
+    fs.mkdirSync(dir, { recursive: true });
+    let stamp = Date.now();
+    while (fs.existsSync(path.join(dir, `${stamp}.json`))) stamp++;
+    fs.writeFileSync(path.join(dir, `${stamp}.json`), prev);
+    listHistory(f).slice(KEEP).forEach(old => fs.rmSync(old, { force: true }));
+  }
+  fs.writeFileSync(f, next);
+}
 function die(msg) { console.error(msg); process.exit(1); }
 function load() {
   const f = findFile();
@@ -264,6 +286,32 @@ const commands = {
     printStatus(data);
   },
 
+  /** List the saved states you can go back to. */
+  history() {
+    const { f } = load();
+    const files = listHistory(f);
+    if (!files.length) return console.log('No history yet: it appears after your first change.');
+    files.slice(0, 15).forEach((file, i) => {
+      const s = stats(JSON.parse(fs.readFileSync(file, 'utf8')));
+      const when = new Date(parseInt(path.basename(file))).toLocaleString();
+      console.log(`${String(i + 1).padStart(2)}  ${when}  ${s.pct}%${s.parkedCount ? ` ⏸${s.parkedPct}%` : ''}  ${s.phasesSettled}/${s.phases.length} phases settled`);
+    });
+    console.log('\nGo back with: progreso restore <n>   (1 = the state before your last change)');
+  },
+
+  /** Go back to an earlier state. Itself undoable, and never replays celebrations. */
+  restore({ pos }) {
+    const { f, data } = load();
+    const n = Number(pos[0] || 1);
+    const file = listHistory(f)[n - 1];
+    if (!file) die(`No saved state #${n}. Run: progreso history`);
+    data.phases = JSON.parse(fs.readFileSync(file, 'utf8')).phases;   // events stay, so seq numbers keep growing
+    emit(data, 'restored', { steps: n });
+    save(f, data);
+    console.log(`Restored state #${n}. (Changed your mind? run \`progreso restore 1\` again.)\n`);
+    printStatus(data);
+  },
+
   /** One-line summary for Claude Code's statusLine setting. */
   statusline() {
     let cwd = process.cwd();
@@ -371,6 +419,8 @@ Note: the files point at ${cli} — if you move that folder, run setup again.`);
   add <phaseId> "task"... [--weight N]        add tasks (lowers the %)
   add-phase "Title" "task"...                 add a phase
   rm <taskId>...                              remove tasks
+  history                                     list earlier states (the last 30 changes are kept)
+  restore [n]                                 go back n changes (default 1); restore itself can be undone
   statusline                                  one-liner for Claude Code's statusLine
   serve [--port 4317] [--no-open]             live dashboard with rings and mascot
 

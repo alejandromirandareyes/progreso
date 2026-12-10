@@ -222,6 +222,46 @@ test('setup --global writes to the user profile .claude folder', () => {
   assert.ok(fs.existsSync(path.join(home, '.claude', 'settings.json')));
 });
 
+test('restore goes back one change, and restoring is itself undoable', () => {
+  const { run, data, pct } = setup();
+  run(['done', '0']);                                      // 50%
+  run(['done', '1']);                                      // 75%
+  assert.equal(pct(), 75);
+  run(['restore']);
+  assert.equal(pct(), 50);
+  assert.equal(data().phases[1].tasks[0].done, false);
+  run(['restore', '1']);                                   // undo the restore
+  assert.equal(pct(), 75);
+});
+
+test('restore keeps event numbers growing and does not replay celebrations', () => {
+  const { run, data, events } = setup();
+  run(['done', '0']);
+  const celebrations = events('phase_complete').length;
+  run(['done', '1']);
+  run(['restore']);
+  const seqs = data().events.map(e => e.seq);
+  assert.deepEqual(seqs, [...seqs].sort((a, b) => a - b));
+  assert.equal(new Set(seqs).size, seqs.length);
+  assert.equal(events('phase_complete').length, celebrations + 1);   // only the real one, none added by restore
+  assert.equal(events('restored').length, 1);
+});
+
+test('history lists saved states and restore rejects unknown ones', () => {
+  const { run } = setup();
+  assert.match(run(['history']), /No history yet/);
+  run(['done', '0.1']);
+  assert.match(run(['history']), /phases settled/);
+  assert.throws(() => run(['restore', '9']));
+});
+
+test('history keeps at most 30 snapshots', () => {
+  const { run, dir } = setup();
+  for (let i = 0; i < 35; i++) run(['add', '0', `t${i}`]);
+  const n = fs.readdirSync(path.join(dir, '.progreso', 'history')).length;
+  assert.equal(n, 30);
+});
+
 test('serve exposes /api/progress and the dashboard HTML', async () => {
   const { dir } = setup();
   const port = 4900 + Math.floor(Math.random() * 90);
