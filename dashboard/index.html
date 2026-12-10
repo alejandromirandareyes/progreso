@@ -231,7 +231,7 @@ let parts = [], raf = 0;
 const fit = () => { cv.width = innerWidth; cv.height = innerHeight; };
 addEventListener('resize', fit); fit();
 function burst(n, rain) {
-  if (reduced) return;
+  if (reduced || new URLSearchParams(location.search).has('noconfetti')) return;   // ?noconfetti: clean screenshots
   const colors = ['#4da3ff', '#8fd3ff', '#e8713c', '#ffd36b', '#4cc38a', '#ff9e8a'];
   for (let i = 0; i < n; i++) parts.push({
     x: rain ? Math.random() * cv.width : cv.width / 2, y: rain ? -20 - Math.random() * 300 : cv.height * .45,

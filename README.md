@@ -2,6 +2,15 @@
 
 > Turn your work with Claude into phases that add up to **100%**, watch progress live in ring charts, and celebrate every milestone with a mascot.
 
+<p align="center">
+  <img src="docs/dashboard.png" alt="Progreso dashboard: an overall ring plus one ring per phase, with parked tasks in amber" width="820">
+</p>
+
+<p align="center">
+  <img src="docs/celebration-phase.png" alt="Mascot celebrating a settled phase, with parked items noted" width="400">
+  <img src="docs/celebration-project.png" alt="Mascot celebrating a finished project" width="400">
+</p>
+
 ## Features
 
 - 🧩 **Structured plans.** Claude splits your work into phases and weighted tasks.
@@ -51,7 +60,7 @@ It installs the skill, the session-start hook and the status line into that proj
 3. As Claude finishes tasks, the rings fill up. When a phase is settled, the mascot shows up 🎊.
 4. Ask for more work and the percentage **drops**. Say "park task 1.3, I'm waiting on the API key" and it turns amber.
 
-Preview the animations without a real project: open `http://localhost:4317/?demo=phase`, `?demo=parked` or `?demo=project`.
+Preview the animations without a real project: open `http://localhost:4317/?demo=phase`, `?demo=parked` or `?demo=project` (add `&noconfetti` for clean screenshots).
 
 ### Commands
 
